@@ -98,3 +98,31 @@ python scripts/03_update_verify.py
 4. **RRF 混合**：公式 `RRF(d) = Σ 1 / (k + rank(d))`，k=60；两路各取 Top10 按节点 ID 去重融合后取 Top5，同时输出两路原始排名与分数。
 5. **生成与引用**：RRF Top5 证据编号 `[1]`~`[5]` 注入提示词，要求 DeepSeek 仅依据资料回答并标注引用编号；程序解析引用编号并映射回「来源文件 + 所属章节 + 节点 ID」，对越界引用做校验。
 6. **增量更新**：步骤 3 记录旧有效期分块 ID，按 `doc_id` 删除 `03-登录会话管理.md` 的全部旧向量并写入重新分块后的节点（其余 9 篇不动），BM25 用最新节点集重建并覆盖保存；随后校验旧分块彻底退出两路索引与检索结果。
+
+## 验收证据与阅读指引
+
+本次运行（2026-12-29，conda 环境 `llamaindex-rag-practice`，Python 3.12）的验收证据已按题目分类保存在 [`evidence/`](evidence/README.md)。
+
+### 证据索引
+
+| 题目 | 验收要点说明 | 原始控制台输出 | 其他证据 |
+|---|---|---|---|
+| 1. 建立索引 | [README](evidence/01-建立索引/README.md) | [output.txt](evidence/01-建立索引/output.txt) | - |
+| 2. 查询对比与回答 | [README](evidence/02-查询对比与回答/README.md) | [output.txt](evidence/02-查询对比与回答/output.txt) | - |
+| 3. 更新验证 | [README](evidence/03-更新验证/README.md) | [output.txt](evidence/03-更新验证/output.txt) | [diff.txt](evidence/03-更新验证/diff.txt)、[updated_03-登录会话管理.md](evidence/03-更新验证/updated_03-登录会话管理.md) |
+
+关键结论：
+
+- 题目 1：10 篇文档 -> 52 个分块节点；同一批节点建立 Milvus Lite 向量索引 52 条和 BM25 索引 52 条（词表 587），索引已持久化。
+- 题目 2：向量、BM25、RRF 三路均输出 Top5（前 3 条 `★` 高亮），Top1 均命中“会话有效期”；DeepSeek 回答“登录会话的有效期是 30 分钟 [1]”。
+- 题目 3：资料副本改为 20 分钟并同步更新两路索引，旧分块 `chunk_070761d28cc75981` 退出检索，新分块 `chunk_20687e0175091666` 生效；重新回答“20 分钟 [1]”，13 项校验全部 PASS。
+
+### 建议阅读顺序
+
+1. **[evidence/README.md](evidence/README.md)**：先看总览表，了解三题证据目录与结论摘要。
+2. **题目 1**：读 [evidence/01-建立索引/README.md](evidence/01-建立索引/README.md) 的验收对照表，再打开 [output.txt](evidence/01-建立索引/output.txt) 核对建库结果（节点数量、两路索引条数、索引文件、分块样例）。
+3. **题目 2**：读 [evidence/02-查询对比与回答/README.md](evidence/02-查询对比与回答/README.md)，再在 [output.txt](evidence/02-查询对比与回答/output.txt) 中依次查看 ① 向量、② BM25、③ RRF 三路 Top5 及末尾的 DeepSeek 回答、引用来源和 6 项校验。
+4. **题目 3**：先看 [diff.txt](evidence/03-更新验证/diff.txt)（仅有效期 30 -> 20 一行差异）和 [updated_03-登录会话管理.md](evidence/03-更新验证/updated_03-登录会话管理.md)，再读 [evidence/03-更新验证/README.md](evidence/03-更新验证/README.md)，最后在 [output.txt](evidence/03-更新验证/output.txt) 中重点看“2. 重新分块并同步更新两路索引”“3. 旧分块退出校验”“4. 重新查询同一个问题”“5. 更新验证结果汇总”。
+
+> 说明：`output.txt` 为脚本真实运行的完整输出（UTF-8 纯文本，重定向时不带 ANSI 颜色码，前 3 条用 `★` 标记）；如需彩色高亮截图，可在终端中按 `01 -> 02 -> 03` 重新运行脚本。当前 `data/` 为题目 3 执行后的 20 分钟状态，重跑 `01_build_index.py` 会重置为 30 分钟初始状态。
+
